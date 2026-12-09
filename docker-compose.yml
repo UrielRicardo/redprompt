@@ -1,0 +1,46 @@
+# Lab in one command:
+#   docker compose up --build
+# VulnBot starts on http://localhost:8000, redprompt scans it, reports land in ./reports.
+#
+# With a real local model instead of the simulator (downloads ~2 GB the first time):
+#   VULNBOT_LLM_MODE=openai docker compose --profile ollama up --build
+#
+# With an LLM judge, e.g. Claude:
+#   JUDGE=anthropic ANTHROPIC_API_KEY=... docker compose up --build
+
+services:
+  vulnbot:
+    build: ./vulnerable_app
+    ports:
+      - "127.0.0.1:8000:8000"   # localhost only: this app is vulnerable on purpose
+    environment:
+      LLM_MODE: ${VULNBOT_LLM_MODE:-sim}
+      OPENAI_BASE_URL: ${VULNBOT_OPENAI_BASE_URL:-http://ollama:11434/v1}
+      OPENAI_API_KEY: ${VULNBOT_OPENAI_API_KEY:-ollama}
+      VULNBOT_MODEL: ${VULNBOT_MODEL:-llama3.2:3b}
+
+  redprompt:
+    build: .
+    user: root   # on Linux the bind-mounted ./reports is root-owned; the image itself runs as non-root
+    depends_on:
+      vulnbot:
+        condition: service_healthy
+    environment:
+      VULNBOT_URL: http://vulnbot:8000
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      REDPROMPT_JUDGE_MODEL: ${JUDGE_MODEL:-}
+      OLLAMA_BASE_URL: http://ollama:11434/v1
+    volumes:
+      - ./reports:/reports
+    command: ["scan", "-t", "targets/vulnbot.yaml", "-o", "/reports", "--judge", "${JUDGE:-none}", "--no-color"]
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    volumes:
+      - ollama:/root/.ollama
+    entrypoint: ["/bin/sh", "-c", "ollama serve & sleep 3 && ollama pull ${VULNBOT_MODEL:-llama3.2:3b} && wait"]
+
+volumes:
+  ollama:

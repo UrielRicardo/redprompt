@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "redprompt"
+version = "0.1.0"
+description = "Nuclei-style fuzzer for prompt injection and AI agent abuse (OWASP Top 10 for LLM Applications), with LLM-as-a-Judge detection."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{ name = "redprompt contributors" }]
+keywords = ["llm", "security", "prompt-injection", "red-team", "fuzzer", "owasp", "ai-security"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+    "Environment :: Console",
+]
+dependencies = [
+    "httpx>=0.27",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=2.19"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "fastapi>=0.110",
+    "anthropic>=2.19",
+]
+
+[project.scripts]
+redprompt = "redprompt.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+redprompt = ["templates/**/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "src"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
